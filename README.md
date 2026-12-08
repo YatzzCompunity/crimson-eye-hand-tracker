@@ -19,6 +19,19 @@ file ini hanya menambah pelacakan tangan di atasnya.
 - **HUD**: status pelacakan + preview kecil kamera di pojok kanan bawah,
   jadi langsung kelihatan apakah tanganmu terdeteksi atau tidak.
 
+## Tanpa terminal (Windows, paling gampang)
+
+1. Buka https://github.com/YatzzCompunity/crimson-eye-hand-tracker
+   → tombol hijau **Code** → **Download ZIP**.
+2. Extract ZIP-nya (klik kanan → Extract All), buka folder hasilnya.
+3. **Double-click `run.bat`** — pertama kali dia install dependency
+   otomatis (agak lama, tunggu), terus jendela matanya langsung kebuka.
+   Kedua kali dan seterusnya tinggal double-click lagi, langsung jalan.
+
+Syarat cuma satu: **Python 3.10–3.12 sudah terinstall** (pas install
+centang "Add Python to PATH"). Kalau belum ada, `run.bat` bakal bukain
+halaman download-nya otomatis.
+
 ## Cara jalanin di VS Code
 
 1. **Buka folder ini di VS Code** (File → Open Folder).
