@@ -233,6 +233,7 @@
         /* ---------- state ---------- */
         var gaze = { x: 0, y: 0 };          // current, -1..1
         var target = { x: 0, y: 0 };        // where the eye wants to look
+        var lastTarget = { x: 0, y: 0 };    // last point the user actually aimed at
         var dilation = 1, dilationTarget = 1;
         var lastInputAt = 0;                // last hand / pointer input (ms)
         var paused = false;
@@ -293,8 +294,10 @@
             return;
           }
 
-          // contain-fit: the whole original frame stays visible on any screen
-          var scale = Math.min(W / TW, H / TH);
+          // landscape: fill the screen edge-to-edge like the original demo
+          // (the almond stays fully visible, only dark field is cropped);
+          // portrait: fit the whole frame so the eye is never cut off
+          var scale = (W / H >= TW / TH) ? Math.max(W / TW, H / TH) : Math.min(W / TW, H / TH);
           var dw = TW * scale, dh = TH * scale;
           var dx = (W - dw) / 2, dy = (H - dh) / 2;
 
@@ -329,11 +332,14 @@
           if (now - lastFrame < 33) return; // ~30 fps
           lastFrame = now;
 
-          // idle wander when nothing is guiding the eye
+          // idle wander when nothing is guiding the eye: drift around the
+          // last point the user aimed at, so the eye never walks away from
+          // a pointer parked at the top or the side of the screen
+          if (now - lastInputAt <= 4200) { lastTarget.x = target.x; lastTarget.y = target.y; }
           if (now - lastInputAt > 4200 && !reducedMotion) {
             var t = now / 1000;
-            target.x = Math.sin(t * 0.45) * 0.62 + Math.sin(t * 1.13) * 0.2;
-            target.y = Math.cos(t * 0.62) * 0.42;
+            target.x = clamp(lastTarget.x + Math.sin(t * 0.45) * 0.3 + Math.sin(t * 1.13) * 0.1, -1, 1);
+            target.y = clamp(lastTarget.y + Math.cos(t * 0.62) * 0.22, -1, 1);
           }
           gaze.x += (target.x - gaze.x) * 0.16;
           gaze.y += (target.y - gaze.y) * 0.16;
