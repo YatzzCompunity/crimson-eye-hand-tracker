@@ -10,58 +10,41 @@
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
       body {
-        background: #0a0a0b;
+        background: #0d0207;
         color: #e8e4e0;
         font-family: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         min-height: 100dvh;
-        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        overflow: hidden;
       }
       main {
-        max-width: 1120px;
-        margin: 0 auto;
-        padding: clamp(18px, 4vw, 44px) clamp(14px, 3.5vw, 36px) 34px;
-      }
-      header {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 16px;
-        margin-bottom: 18px;
-      }
-      h1 {
-        font-family: Georgia, "Times New Roman", serif;
-        font-weight: 400;
-        font-size: clamp(34px, 6vw, 54px);
-        line-height: 1.02;
+        max-width: none;
         margin: 0;
-        letter-spacing: -0.01em;
+        padding: 0;
       }
-      h1 em { color: #f0837a; }
-      h1 .tag {
-        display: inline-block;
-        vertical-align: super;
-        margin-left: 10px;
-        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      .ui {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+        pointer-events: none;
+      }
+      .credit {
+        position: absolute;
+        top: 14px;
+        right: 16px;
+        font-family: ui-monospace, Menlo, Consolas, monospace;
         font-size: 11px;
-        letter-spacing: 0.22em;
-        color: #c33;
-        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: rgba(255, 205, 200, 0.5);
+        text-decoration: none;
+        pointer-events: auto;
       }
-      .source {
-        color: #cfc9c4;
-        font-size: 14px;
-        text-decoration: underline;
-        text-underline-offset: 4px;
-        white-space: nowrap;
-        padding: 10px 2px;
-      }
-      .source:hover { color: #fff; }
+      .credit:hover { color: rgba(255, 220, 215, 0.9); }
 
       .stage {
-        position: relative;
-        border: 1px solid #3a2326;
+        position: fixed;
+        inset: 0;
+        border: 0;
         background: #12040a;
-        aspect-ratio: 16 / 10;
         overflow: hidden;
         touch-action: none;
         cursor: crosshair;
@@ -144,25 +127,26 @@
         text-shadow: 0 1px 3px #000;
       }
 
-      .bar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 12px 18px;
-        margin-top: 16px;
-      }
-      .hint {
-        flex: 1 1 300px;
-        margin: 0;
-        color: #b9b2ac;
-        font-size: 14.5px;
-        line-height: 1.55;
-      }
-      .hint b { color: #f0e9e4; font-weight: 600; }
       .controls {
+        position: absolute;
+        left: 50%;
+        bottom: 18px;
+        transform: translateX(-50%);
         display: flex;
         flex-wrap: wrap;
+        justify-content: center;
         gap: 8px;
+        pointer-events: auto;
+        opacity: 0.35;
+        transition: opacity 0.4s;
+      }
+      body.ui-on .controls, .controls:hover { opacity: 1; }
+      .controls button {
+        min-height: 34px;
+        padding: 7px 13px;
+        font-size: 13px;
+        background: rgba(12, 4, 7, 0.72);
+        border-color: rgba(220, 60, 70, 0.45);
       }
       button {
         min-height: 42px;
@@ -185,30 +169,15 @@
       }
       button.primary:hover { background: #c91630; }
       button[disabled] { opacity: 0.55; cursor: wait; }
-      .note {
-        margin: 12px 0 0;
-        color: #7d7670;
-        font-size: 12.5px;
-        line-height: 1.5;
-      }
-      .note a { color: #a89f98; }
-
       @media (max-width: 640px) {
-        .stage { aspect-ratio: 4 / 3.6; }
         .pip { width: 118px; }
-        .controls { width: 100%; }
+        .controls { width: calc(100% - 24px); }
         .controls button { flex: 1 1 auto; }
-        .source { font-size: 13px; }
       }
     </style>
   </head>
   <body>
     <main>
-      <header>
-        <h1>Crimson <em>Eye</em><span class="tag">Hand Tracker</span></h1>
-        <a class="source" href="https://github.com/liamk900/crimson-eye" target="_blank" rel="noopener">Source code &#8599;</a>
-      </header>
-
       <div class="stage" id="stage">
         <canvas id="eye" aria-label="Mata ASCII merah yang mengikuti gerakan tangan atau kursor"></canvas>
         <div class="status" id="status"><span class="dot"></span><span id="statusText">Kamera mati — mata mengikuti kursor / sentuhan</span></div>
@@ -220,13 +189,8 @@
           <span class="pip-label">HAND CAM</span>
         </div>
       </div>
-
-      <div class="bar">
-        <p class="hint">
-          Nyalakan kamera lalu angkat tanganmu — mata mengikuti <b>ujung jari telunjuk</b>.
-          <b>Cubit</b> (jempol + telunjuk) untuk berkedip, <b>kepalkan tangan</b> untuk glitch.
-          Tanpa kamera, gerakkan kursor atau seret di layar; ketuk untuk berkedip.
-        </p>
+      <div class="ui">
+        <a class="credit" href="https://github.com/liamk900/crimson-eye" target="_blank" rel="noopener">noah.tech</a>
         <div class="controls">
           <button class="primary" id="camBtn" type="button">Nyalakan Kamera</button>
           <button id="blinkBtn" type="button">Kedip</button>
@@ -234,7 +198,6 @@
           <button id="pauseBtn" type="button">Jeda</button>
         </div>
       </div>
-      <p class="note">Video kamera diproses langsung di perangkat ini untuk melacak tangan dan tidak diunggah ke mana pun.</p>
     </main>
 
     <script>
@@ -256,6 +219,16 @@
         var skelCtx = skel.getContext("2d");
 
         var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        /* kontrol bawah memudar kalau tidak dipakai, muncul lagi saat mouse bergerak */
+        var uiTimer = null;
+        function wakeUI() {
+          document.body.classList.add("ui-on");
+          if (uiTimer) clearTimeout(uiTimer);
+          uiTimer = setTimeout(function () { document.body.classList.remove("ui-on"); }, 3500);
+        }
+        window.addEventListener("pointermove", wakeUI);
+        wakeUI();
 
         /* ---------- state ---------- */
         var gaze = { x: 0, y: 0 };          // current, -1..1
@@ -413,8 +386,8 @@
                 var flick = hash2(c + flickerStep * 57, r - flickerStep * 31);
                 var blob = 0.5 + 0.5 * Math.sin(x * 2.1 + t * 0.35) * Math.sin(y * 3.4 - t * 0.22);
                 var n = hsh * 0.55 + flick * 0.45;
-                bright = 0.03 + n * 0.16 + blob * 0.07;
-                cr = 46 + n * 95 + blob * 30;
+                bright = 0.05 + n * 0.2 + blob * 0.08;
+                cr = 56 + n * 100 + blob * 30;
                 cg = 6 + n * 16;
                 cb = 12 + n * 26;
                 if (flick > 0.986) { bright = 0.85; cr = 235; cg = 228; cb = 222; }
