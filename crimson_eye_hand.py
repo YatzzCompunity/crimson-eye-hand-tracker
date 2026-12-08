@@ -545,9 +545,17 @@ def play(wait):
         print("Gerakkan tangan di depan kamera — mata mengikuti telapak tangan. Cubit = kedip, kepalan = glitch.", flush=True)
         previous = time.perf_counter()
         deadline = previous
+        seen_visible = False
         while True:
             key = cv2.pollKey() & 0xFF
-            if key in (27, ord("q"), ord("Q")) or cv2.getWindowProperty(TITLE, cv2.WND_PROP_VISIBLE) < 1:
+            visible = cv2.getWindowProperty(TITLE, cv2.WND_PROP_VISIBLE)
+            if visible >= 1:
+                seen_visible = True
+            # Hanya anggap jendela ditutup kalau sebelumnya sempat terlihat:
+            # di sebagian setup Windows, properti ini sempat 0/-1 tepat
+            # setelah jendela dibuat, dan loop langsung berhenti padahal
+            # program baru saja jalan.
+            if key in (27, ord("q"), ord("Q")) or (seen_visible and visible < 1):
                 break
             if key == 32:
                 paused = not paused
