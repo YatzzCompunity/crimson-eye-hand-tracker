@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Crimson Eye Hand Tracker</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: #0a0a0b;
+        color: #e8e4e0;
+        font-family: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        min-height: 100dvh;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      main {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: clamp(18px, 4vw, 44px) clamp(14px, 3.5vw, 36px) 34px;
+      }
+      header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: 400;
+        font-size: clamp(34px, 6vw, 54px);
+        line-height: 1.02;
+        margin: 0;
+        letter-spacing: -0.01em;
+      }
+      h1 em { color: #f0837a; }
+      h1 .tag {
+        display: inline-block;
+        vertical-align: super;
+        margin-left: 10px;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 11px;
+        letter-spacing: 0.22em;
+        color: #c33;
+        text-transform: uppercase;
+      }
+      .source {
+        color: #cfc9c4;
+        font-size: 14px;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        white-space: nowrap;
+        padding: 10px 2px;
+      }
+      .source:hover { color: #fff; }
+
+      .stage {
+        position: relative;
+        border: 1px solid #3a2326;
+        background: #12040a;
+        aspect-ratio: 16 / 10;
+        overflow: hidden;
+        touch-action: none;
+        cursor: crosshair;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .stage canvas#eye {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .stage::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background:
+          repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px),
+          radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+        mix-blend-mode: multiply;
+      }
+      .status {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        z-index: 3;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        color: #f3d9d6;
+        background: rgba(10, 4, 6, 0.72);
+        border: 1px solid rgba(220, 60, 70, 0.45);
+        border-radius: 999px;
+        padding: 7px 12px;
+        max-width: calc(100% - 24px);
+      }
+      .status .dot {
+        width: 8px; height: 8px; border-radius: 50%;
+        background: #8a8a8a; flex: none;
+      }
+      .status.live .dot { background: #ff3b47; box-shadow: 0 0 8px #ff3b47; }
+      .status.tracking .dot { background: #37e0c8; box-shadow: 0 0 8px #37e0c8; }
+
+      .pip {
+        position: absolute;
+        left: 12px;
+        bottom: 12px;
+        z-index: 3;
+        width: 172px;
+        aspect-ratio: 4 / 3;
+        border: 1px solid rgba(220, 60, 70, 0.55);
+        background: #000;
+        overflow: hidden;
+        display: none;
+      }
+      .pip.on { display: block; }
+      .pip .mirror {
+        position: absolute; inset: 0;
+        transform: scaleX(-1);
+      }
+      .pip video, .pip canvas {
+        position: absolute; inset: 0;
+        width: 100%; height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .pip .pip-label {
+        position: absolute;
+        right: 6px; bottom: 5px;
+        z-index: 2;
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        color: rgba(255, 220, 218, 0.85);
+        text-shadow: 0 1px 3px #000;
+      }
+
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 18px;
+        margin-top: 16px;
+      }
+      .hint {
+        flex: 1 1 300px;
+        margin: 0;
+        color: #b9b2ac;
+        font-size: 14.5px;
+        line-height: 1.55;
+      }
+      .hint b { color: #f0e9e4; font-weight: 600; }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      button {
+        min-height: 42px;
+        padding: 9px 16px;
+        border-radius: 7px;
+        border: 1px solid #4a3a3c;
+        background: #161314;
+        color: #ece6e1;
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      button:hover { border-color: #7a565a; background: #1d1718; }
+      button:active { transform: translateY(1px); }
+      button.primary {
+        background: #b3122a;
+        border-color: #d92640;
+        color: #fff;
+        font-weight: 600;
+      }
+      button.primary:hover { background: #c91630; }
+      button[disabled] { opacity: 0.55; cursor: wait; }
+      .note {
+        margin: 12px 0 0;
+        color: #7d7670;
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+      .note a { color: #a89f98; }
+
+      @media (max-width: 640px) {
+        .stage { aspect-ratio: 4 / 3.6; }
+        .pip { width: 118px; }
+        .controls { width: 100%; }
+        .controls button { flex: 1 1 auto; }
+        .source { font-size: 13px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Crimson <em>Eye</em><span class="tag">Hand Tracker</span></h1>
+        <a class="source" href="https://github.com/liamk900/crimson-eye" target="_blank" rel="noopener">Source code &#8599;</a>
+      </header>
+
+      <div class="stage" id="stage">
+        <canvas id="eye" aria-label="Mata ASCII merah yang mengikuti gerakan tangan atau kursor"></canvas>
+        <div class="status" id="status"><span class="dot"></span><span id="statusText">Kamera mati — mata mengikuti kursor / sentuhan</span></div>
+        <div class="pip" id="pip">
+          <div class="mirror">
+            <video id="cam" playsinline muted></video>
+            <canvas id="skeleton"></canvas>
+          </div>
+          <span class="pip-label">HAND CAM</span>
+        </div>
+      </div>
+
+      <div class="bar">
+        <p class="hint">
+          Nyalakan kamera lalu angkat tanganmu — mata mengikuti <b>ujung jari telunjuk</b>.
+          <b>Cubit</b> (jempol + telunjuk) untuk berkedip, <b>kepalkan tangan</b> untuk glitch.
+          Tanpa kamera, gerakkan kursor atau seret di layar; ketuk untuk berkedip.
+        </p>
+        <div class="controls">
+          <button class="primary" id="camBtn" type="button">Nyalakan Kamera</button>
+          <button id="blinkBtn" type="button">Kedip</button>
+          <button id="glitchBtn" type="button">Glitch</button>
+          <button id="pauseBtn" type="button">Jeda</button>
+        </div>
+      </div>
+      <p class="note">Video kamera diproses langsung di perangkat ini untuk melacak tangan dan tidak diunggah ke mana pun.</p>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var stage = document.getElementById("stage");
+        var canvas = document.getElementById("eye");
+        var ctx = canvas.getContext("2d");
+        var statusEl = document.getElementById("status");
+        var statusText = document.getElementById("statusText");
+        var camBtn = document.getElementById("camBtn");
+        var blinkBtn = document.getElementById("blinkBtn");
+        var glitchBtn = document.getElementById("glitchBtn");
+        var pauseBtn = document.getElementById("pauseBtn");
+        var pip = document.getElementById("pip");
+        var video = document.getElementById("cam");
+        var skel = document.getElementById("skeleton");
+        var skelCtx = skel.getContext("2d");
+
+        var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        /* ---------- state ---------- */
+        var gaze = { x: 0, y: 0 };          // current, -1..1
+        var target = { x: 0, y: 0 };        // where the eye wants to look
+        var dilation = 1, dilationTarget = 1;
+        var lastInputAt = 0;                // last hand / pointer input (ms)
+        var paused = false;
+        var blinkStart = -1e9, nextAutoBlink = performance.now() + 2600;
+        var glitchUntil = 0;
+        var camOn = false, handSeen = false, lastHandAt = 0;
+
+        function setStatus(text, mode) {
+          statusText.textContent = text;
+          statusEl.className = "status" + (mode ? " " + mode : "");
+        }
+
+        /* ---------- grid ---------- */
+        var W = 0, H = 0, cols = 0, rows = 0, cellW = 8, cellH = 12, eyeScale = 1;
+        var cellX = null, cellY = null, cellHash = null;
+
+        function hash2(a, b) {
+          var n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+          return n - Math.floor(n);
+        }
+
+        function resize() {
+          var rect = stage.getBoundingClientRect();
+          var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          W = Math.max(320, Math.round(rect.width * dpr));
+          H = Math.max(240, Math.round(rect.height * dpr));
+          canvas.width = W;
+          canvas.height = H;
+          eyeScale = Math.max(0.55, Math.min(1, (W / H) / 1.42));
+          cols = Math.max(72, Math.min(150, Math.round(W / (7.2 * dpr))));
+          cellW = W / cols;
+          cellH = cellW * 1.52;
+          rows = Math.ceil(H / cellH);
+          cellX = new Float32Array(cols * rows);
+          cellY = new Float32Array(cols * rows);
+          cellHash = new Float32Array(cols * rows);
+          var half = H / 2;
+          for (var r = 0; r < rows; r++) {
+            for (var c = 0; c < cols; c++) {
+              var i = r * cols + c;
+              cellX[i] = ((c + 0.5) * cellW - W / 2) / half;
+              cellY[i] = ((r + 0.5) * cellH - H / 2) / half;
+              cellHash[i] = hash2(c, r);
+            }
+          }
+          ctx.font = "700 " + Math.round(cellH * 0.94) + "px ui-monospace, Menlo, Consolas, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+        }
+        if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+        window.addEventListener("resize", resize);
+        resize();
+
+        /* ---------- eye renderer ---------- */
+        var RAMP = " .:-=+*#%@";
+        var colorCache = {};
+        function colorStr(r, g, b) {
+          r = Math.max(0, Math.min(255, Math.round(r / 9) * 9));
+          g = Math.max(0, Math.min(255, Math.round(g / 9) * 9));
+          b = Math.max(0, Math.min(255, Math.round(b / 9) * 9));
+          var key = (r << 16) | (g << 8) | b;
+          var s = colorCache[key];
+          if (!s) { s = "rgb(" + r + "," + g + "," + b + ")"; colorCache[key] = s; }
+          return s;
+        }
+        function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+        function smooth(a, b, v) {
+          var t = clamp((v - a) / (b - a), 0, 1);
+          return t * t * (3 - 2 * t);
+        }
+
+        function draw(now) {
+          var t = now / 1000;
+          // blink curve: 0 = open, 1 = closed
+          var blinkPhase = (now - blinkStart) / 240;
+          var closed = blinkPhase >= 0 && blinkPhase < 1 ? Math.sin(blinkPhase * Math.PI) : 0;
+          var lid = 1 - closed * 0.96;
+
+          var glitching = now < glitchUntil;
+          var es = eyeScale;
+          var irisX = gaze.x * 0.62 * es;
+          var irisY = gaze.y * 0.21 * es;
+          var irisR = 0.385 * es;
+          var pupilR = 0.165 * dilation * es;
+          var eyeCy = gaze.y * 0.035 * es;
+          var flickerStep = reducedMotion ? 0 : Math.floor(t * 9);
+          var sweepY = ((t * 0.055) % 1.4) - 0.7; // interference band, -0.7..0.7
+
+          ctx.fillStyle = "#0d0207";
+          ctx.fillRect(0, 0, W, H);
+
+          var lastColor = "";
+          for (var r = 0; r < rows; r++) {
+            var rowShift = 0;
+            if (glitching && hash2(r, Math.floor(t * 24)) > 0.72) {
+              rowShift = (hash2(r * 3, Math.floor(t * 24)) - 0.5) * 0.22;
+            }
+            var py = (r + 0.5) * cellH;
+            for (var c = 0; c < cols; c++) {
+              var i = r * cols + c;
+              var x = cellX[i] + rowShift;
+              var y = cellY[i];
+              var hsh = cellHash[i];
+              var bright, cr, cg, cb, ch;
+
+              var ex = x / (1.3 * es);
+              var inEye = false, halfH = 0, yRel = y - eyeCy;
+              if (ex > -1 && ex < 1) {
+                halfH = 0.5 * es * Math.pow(1 - ex * ex, 0.6);
+                var topLimit = halfH * (-0.08 + 1.08 * lid);
+                var botLimit = -halfH * (0.3 + 0.7 * lid);
+                inEye = yRel < topLimit && yRel > botLimit;
+              }
+
+              if (inEye) {
+                var dx = x - irisX, dy = y - irisY;
+                var d = Math.sqrt(dx * dx + dy * dy);
+                // specular highlight, fixed to the light, not the gaze
+                var hx = x - (irisX - 0.11 * es), hy = y - (irisY - 0.13 * es);
+                var spec = Math.exp(-(hx * hx + hy * hy) / (0.0016 * es * es));
+
+                if (d < pupilR) {
+                  bright = 0.04 + spec * 1.4;
+                  cr = 12 + spec * 240; cg = 4 + spec * 235; cb = 8 + spec * 230;
+                } else if (d < irisR) {
+                  var tt = d / irisR;
+                  var ang = Math.atan2(dy, dx);
+                  var streak = 0.5 + 0.5 * Math.sin(ang * 30 + Math.sin(ang * 7) * 3.2 + tt * 7);
+                  var glow = (1 - tt) * 0.75 + streak * 0.38;
+                  if (tt > 0.87) glow *= 0.35;                    // limbal ring
+                  if (tt < 0.55) glow += 0.22 * (1 - tt / 0.55);  // inner fire
+                  bright = 0.25 + glow * 0.75 + spec;
+                  cr = 70 + glow * 185 + spec * 200;
+                  cg = 4 + glow * 34 + spec * 200;
+                  cb = 14 + glow * 40 + spec * 195;
+                } else {
+                  // sclera on a sphere
+                  var nz = Math.sqrt(Math.max(0, 1 - ex * ex - Math.pow(yRel / (0.52 * es), 2)));
+                  var shade = 0.34 + 0.66 * nz;
+                  var veinWave = Math.sin(x * 11 + hsh * 9 + Math.sin(y * 17) * 2.2) *
+                                 Math.sin(y * 23 - x * 5 + hsh * 6);
+                  var vein = smooth(0.86, 0.99, veinWave) * smooth(0.35, 0.95, Math.abs(ex));
+                  var edge = smooth(0.0, 0.1, Math.min(halfH * lid - Math.abs(yRel), (1 - Math.abs(ex)) * 0.5));
+                  bright = shade * (0.35 + 0.65 * edge) + spec * 0.6;
+                  cr = (228 * shade + spec * 120) * (1 - vein * 0.45) + vein * 150;
+                  cg = (218 * shade + spec * 115) * (1 - vein * 0.8) + vein * 26;
+                  cb = (205 * shade + spec * 110) * (1 - vein * 0.72) + vein * 34;
+                }
+              } else {
+                // flickering ASCII field around the eye
+                var flick = hash2(c + flickerStep * 57, r - flickerStep * 31);
+                var blob = 0.5 + 0.5 * Math.sin(x * 2.1 + t * 0.35) * Math.sin(y * 3.4 - t * 0.22);
+                var n = hsh * 0.55 + flick * 0.45;
+                bright = 0.03 + n * 0.16 + blob * 0.07;
+                cr = 46 + n * 95 + blob * 30;
+                cg = 6 + n * 16;
+                cb = 12 + n * 26;
+                if (flick > 0.986) { bright = 0.85; cr = 235; cg = 228; cb = 222; }
+                else if (flick > 0.978) { bright = 0.6; cr = 40; cg = 205; cb = 215; } // cyan interference
+                // lid shadow just outside the almond
+                if (ex > -1.12 && ex < 1.12) {
+                  var hh = 0.5 * es * Math.pow(Math.max(0, 1 - Math.min(1, ex * ex)), 0.6);
+                  var gap = Math.abs(yRel) - hh * lid;
+                  if (gap > -0.02 && gap < 0.09) { bright *= 0.25; cr *= 0.4; cg *= 0.4; cb *= 0.4; }
+                }
+              }
+
+              // interference sweep
+              var sweep = Math.exp(-Math.pow(y - sweepY, 2) / 0.004);
+              if (sweep > 0.04 && !reducedMotion) {
+                bright += sweep * 0.18;
+                cg += sweep * 42; cb += sweep * 48;
+              }
+              if (glitching && hash2(c, r + Math.floor(t * 30)) > 0.93) {
+                cr = 40; cg = 210; cb = 220; bright = Math.max(bright, 0.55);
+              }
+
+              var rampIdx = Math.round(clamp(bright, 0, 1) * (RAMP.length - 1));
+              if (rampIdx <= 0) continue;
+              ch = RAMP.charAt(rampIdx);
+              var col = colorStr(cr, cg, cb);
+              if (col !== lastColor) { ctx.fillStyle = col; lastColor = col; }
+              ctx.fillText(ch, (c + 0.5) * cellW, py);
+            }
+          }
+        }
+
+        /* ---------- animation loop ---------- */
+        var lastFrame = 0;
+        function loop(now) {
+          requestAnimationFrame(loop);
+          if (paused || document.hidden) return;
+          if (now - lastFrame < 33) return; // ~30 fps
+          lastFrame = now;
+
+          // idle wander when nothing is guiding the eye
+          if (now - lastInputAt > 4200 && !reducedMotion) {
+            var t = now / 1000;
+            target.x = Math.sin(t * 0.45) * 0.62 + Math.sin(t * 1.13) * 0.2;
+            target.y = Math.cos(t * 0.62) * 0.42;
+          }
+          gaze.x += (target.x - gaze.x) * 0.16;
+          gaze.y += (target.y - gaze.y) * 0.16;
+          dilation += (dilationTarget - dilation) * 0.08;
+
+          if (now >= nextAutoBlink) {
+            blinkStart = now;
+            nextAutoBlink = now + 2400 + Math.random() * 3200;
+          }
+          draw(now);
+        }
+        requestAnimationFrame(loop);
+
+        function blink() { blinkStart = performance.now(); }
+        function glitch() { glitchUntil = performance.now() + 420; }
+
+        /* ---------- pointer fallback ---------- */
+        var downAt = 0, downPos = null, dragged = false;
+        function pointerTarget(e) {
+          var rect = stage.getBoundingClientRect();
+          target.x = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1) * 1.05;
+          target.y = clamp(((e.clientY - rect.top) / rect.height) * 2 - 1, -1, 1) * 1.05;
+          target.x = clamp(target.x, -1, 1);
+          target.y = clamp(target.y, -1, 1);
+          lastInputAt = performance.now();
+        }
+        stage.addEventListener("pointermove", function (e) {
+          if (camOn && handSeen) return; // hand wins while tracked
+          pointerTarget(e);
+          if (downPos && Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) dragged = true;
+        });
+        stage.addEventListener("pointerdown", function (e) {
+          downAt = performance.now();
+          downPos = { x: e.clientX, y: e.clientY };
+          dragged = false;
+          pointerTarget(e);
+        });
+        stage.addEventListener("pointerup", function () {
+          if (!dragged && performance.now() - downAt < 300) blink();
+          downPos = null;
+        });
+
+        blinkBtn.addEventListener("click", blink);
+        glitchBtn.addEventListener("click", glitch);
+        pauseBtn.addEventListener("click", function () {
+          paused = !paused;
+          pauseBtn.textContent = paused ? "Lanjut" : "Jeda";
+          if (!paused) lastFrame = 0;
+        });
+        window.addEventListener("keydown", function (e) {
+          if (e.key === "g" || e.key === "G") glitch();
+          else if (e.key === "b" || e.key === "B") blink();
+          else if (e.key === " " && e.target === document.body) {
+            e.preventDefault();
+            pauseBtn.click();
+          }
+        });
+
+        /* ---------- hand tracking (MediaPipe Hands, loaded on demand) ---------- */
+        var hands = null, stream = null, sending = false, camLoopOn = false;
+        var pinchCooldownUntil = 0, fistCooldownUntil = 0;
+        var smoothTip = null;
+
+        function loadScript(src) {
+          return new Promise(function (resolve, reject) {
+            var s = document.createElement("script");
+            s.src = src;
+            s.onload = resolve;
+            s.onerror = function () { reject(new Error("Gagal memuat " + src)); };
+            document.head.appendChild(s);
+          });
+        }
+
+        var HAND_CONNECTIONS = [
+          [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+          [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]
+        ];
+
+        function drawSkeleton(landmarks) {
+          var w = pip.clientWidth, h = pip.clientHeight;
+          if (skel.width !== w * 2) { skel.width = w * 2; skel.height = h * 2; }
+          skelCtx.clearRect(0, 0, skel.width, skel.height);
+          if (!landmarks) return;
+          var sx = skel.width, sy = skel.height;
+          skelCtx.strokeStyle = "rgba(55,224,200,0.85)";
+          skelCtx.lineWidth = 2.4;
+          skelCtx.beginPath();
+          HAND_CONNECTIONS.forEach(function (pair) {
+            var a = landmarks[pair[0]], b = landmarks[pair[1]];
+            skelCtx.moveTo(a.x * sx, a.y * sy);
+            skelCtx.lineTo(b.x * sx, b.y * sy);
+          });
+          skelCtx.stroke();
+          landmarks.forEach(function (p, idx) {
+            skelCtx.beginPath();
+            skelCtx.fillStyle = idx === 8 ? "#ff3b47" : "rgba(255,235,232,0.9)";
+            skelCtx.arc(p.x * sx, p.y * sy, idx === 8 ? 6 : 3, 0, Math.PI * 2);
+            skelCtx.fill();
+          });
+        }
+
+        function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+        function onHandResults(results) {
+          var now = performance.now();
+          var lm = results.multiHandLandmarks && results.multiHandLandmarks[0];
+          if (!lm) {
+            if (handSeen && now - lastHandAt > 900) {
+              handSeen = false;
+              smoothTip = null;
+              dilationTarget = 1;
+              drawSkeleton(null);
+              if (camOn) setStatus("Kamera nyala — angkat tanganmu ke kamera", "live");
+            }
+            return;
+          }
+          handSeen = true;
+          lastHandAt = now;
+          lastInputAt = now;
+          drawSkeleton(lm);
+
+          // index fingertip, mirrored so it matches the selfie preview
+          var tip = { x: 1 - lm[8].x, y: lm[8].y };
+          if (!smoothTip) smoothTip = tip;
+          smoothTip.x += (tip.x - smoothTip.x) * 0.45;
+          smoothTip.y += (tip.y - smoothTip.y) * 0.45;
+          // amplify a little so the eye reaches the corners without huge arm moves
+          target.x = clamp((smoothTip.x * 2 - 1) * 1.25, -1, 1);
+          target.y = clamp((smoothTip.y * 2 - 1) * 1.25, -1, 1);
+
+          // hand closer to camera -> pupil dilates
+          var handSize = dist(lm[0], lm[9]);
+          dilationTarget = clamp(0.78 + handSize * 1.5, 0.8, 1.45);
+
+          // gestures, scaled by hand size so distance doesn't matter
+          var pinch = dist(lm[4], lm[8]) / Math.max(handSize, 0.001);
+          if (pinch < 0.32 && now > pinchCooldownUntil) {
+            blink();
+            pinchCooldownUntil = now + 900;
+          }
+          var tips = [8, 12, 16, 20], knuckles = [5, 9, 13, 17], folded = 0;
+          for (var k = 0; k < 4; k++) {
+            if (dist(lm[tips[k]], lm[0]) < dist(lm[knuckles[k]], lm[0]) * 1.15) folded++;
+          }
+          if (folded >= 4 && now > fistCooldownUntil) {
+            glitch();
+            fistCooldownUntil = now + 1400;
+          }
+
+          setStatus("Tangan terdeteksi — mata mengikuti jari telunjukmu", "tracking");
+        }
+
+        function camLoop() {
+          if (!camLoopOn) return;
+          requestAnimationFrame(camLoop);
+          if (!hands || sending || video.readyState < 2) return;
+          sending = true;
+          hands.send({ image: video }).then(
+            function () { sending = false; },
+            function () { sending = false; }
+          );
+        }
+
+        function stopCamera() {
+          camOn = false;
+          camLoopOn = false;
+          handSeen = false;
+          smoothTip = null;
+          dilationTarget = 1;
+          if (stream) stream.getTracks().forEach(function (tr) { tr.stop(); });
+          stream = null;
+          video.srcObject = null;
+          pip.classList.remove("on");
+          drawSkeleton(null);
+          camBtn.textContent = "Nyalakan Kamera";
+          camBtn.disabled = false;
+          setStatus("Kamera mati — mata mengikuti kursor / sentuhan", "");
+        }
+
+        function startCamera() {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            setStatus("Browser ini tidak mendukung akses kamera — pakai kursor / sentuhan", "");
+            return;
+          }
+          camBtn.disabled = true;
+          camBtn.textContent = "Menyiapkan kamera…";
+          setStatus("Meminta izin kamera…", "live");
+
+          var ready = hands
+            ? Promise.resolve()
+            : loadScript("https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js").then(function () {
+                hands = new window.Hands({
+                  locateFile: function (file) {
+                    return "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/" + file;
+                  }
+                });
+                hands.setOptions({
+                  maxNumHands: 1,
+                  modelComplexity: 0,
+                  minDetectionConfidence: 0.6,
+                  minTrackingConfidence: 0.5
+                });
+                hands.onResults(onHandResults);
+              });
+
+          ready
+            .then(function () {
+              return navigator.mediaDevices.getUserMedia({
+                video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+                audio: false
+              });
+            })
+            .then(function (s) {
+              stream = s;
+              video.srcObject = s;
+              return video.play();
+            })
+            .then(function () {
+              camOn = true;
+              camLoopOn = true;
+              pip.classList.add("on");
+              camBtn.disabled = false;
+              camBtn.textContent = "Matikan Kamera";
+              setStatus("Kamera nyala — angkat tanganmu ke kamera", "live");
+              camLoop();
+            })
+            .catch(function (err) {
+              camBtn.disabled = false;
+              camBtn.textContent = "Nyalakan Kamera";
+              if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) {
+                setStatus("Izin kamera ditolak — izinkan kamera di browser, atau pakai kursor / sentuhan", "");
+              } else if (err && err.name === "NotFoundError") {
+                setStatus("Kamera tidak ditemukan — pakai kursor / sentuhan", "");
+              } else {
+                setStatus("Kamera gagal dinyalakan — pakai kursor / sentuhan", "");
+              }
+            });
+        }
+
+        camBtn.addEventListener("click", function () {
+          if (camOn) stopCamera();
+          else startCamera();
+        });
+      })();
+    </script>
+  </body>
+</html>
